@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BSC战绩排行榜</title>
+<style>
+/* ========== 全局基础 ========== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg-page:        #0d0d10;   /* 页面深黑底 */
+  --bg-card:        #1b1b20;   /* 列表长条卡片底色 */
+  --bg-placeholder: #2a2a30;   /* 占位块底色 */
+  --line-placeholder:#4a4a52;  /* 占位块虚线边框 */
+  --text-main:      #f2f2f4;   /* 主文字（白） */
+  --text-sub:       #8a8a93;   /* 副文字（暗灰） */
+  --accent-red:     #e11d2e;   /* 红色点缀 */
+  --gold:           #c9a24b;    /* 冠军卡片金色边框 */
+  --rise-green:     #22c55e;    /* 排名上升（绿） */
+  --fall-red:       #ef4444;    /* 排名下降（红） */
+
+  /* 奖牌配色：第1金、第2银、第3铜，第4以后同为铜 */
+  --medal-gold:     #d4af37;    /* 金 */
+  --medal-silver:   #c4cdd8;    /* 银 */
+  --medal-bronze:   #b87333;    /* 铜 */
+}
+
+body {
+  /* 颜色渲染：顶部冷红氛围光 + 底部沉降，避免纯黑死板 */
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(225, 29, 46, 0.14) 0%, transparent 60%),
+    radial-gradient(80% 50% at 50% 0%, rgba(201, 162, 75, 0.10) 0%, transparent 70%),
+    linear-gradient(180deg, #101015 0%, #0d0d10 55%, #08080a 100%);
+  background-attachment: fixed;
+  color: var(--text-main);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  min-height: 100vh;
+}
+
+/* 截图容器：导出图片时只截这一块，到“数据更新时间”为止 */
+.page {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 18px 18px;   /* 底部只留少量留白，截图不再有多余空白 */
+  /* 截图容器自带同款氛围底色，导出图与屏幕一致 */
+  background:
+    radial-gradient(120% 45% at 50% 0%, rgba(225, 29, 46, 0.12) 0%, transparent 65%),
+    radial-gradient(90% 40% at 50% 0%, rgba(201, 162, 75, 0.10) 0%, transparent 70%),
+    linear-gradient(180deg, #101015 0%, #0d0d10 60%, #0a0a0d 100%);
+}
+
+/* 可编辑文字的通用样式：点击可直接修改 */
+[contenteditable="true"] { outline: none; cursor: text; }
+[contenteditable="true"]:focus {
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* ========== 一、头部 Header ========== */
+.header { display: flex; align-items: stretch; gap: 14px; margin-bottom: 22px; }
+
+/* 左侧红色竖线点缀 */
+.header__bar { width: 4px; border-radius: 2px; background: var(--accent-red); flex-shrink: 0; }
+.header__text { flex: 1; } /* 右侧留空，不放水印 / Logo */
+
+/* 第一行：红色小字英文 */
+.header__eyebrow { color: var(--accent-red); font-size: 12px; letter-spacing: 2px; font-weight: 600; margin-bottom: 8px; }
+/* 第二行：白色大号粗体主标题 */
+.header__title { color: var(--text-main); font-size: 30px; font-weight: 800; letter-spacing: 1px; margin-bottom: 6px; }
+/* 第三行：暗灰色小字副标题 */
+.header__subtitle { color: var(--text-sub); font-size: 12px; letter-spacing: 1px; }
+
+/* ========== 二、冠军展示卡片 ========== */
+.champion {
+  display: flex; align-items: center; gap: 18px;
+  /* 更厚的暗金渐变 + 顶部高光，避免一片死灰 */
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(212, 175, 55, 0.18) 0%, transparent 55%),
+    linear-gradient(135deg, #2f2918 0%, #1c1c22 55%, #131316 100%);
+  border: 1px solid rgba(212, 175, 55, 0.75);
+  border-radius: 18px; padding: 20px; margin-bottom: 26px;
+  position: relative;
+  /* 冠军发光：外发光 + 内金边 + 落地阴影 */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 226, 150, 0.35),
+    inset 0 0 30px rgba(212, 175, 55, 0.10),
+    0 0 26px -6px rgba(212, 175, 55, 0.55),
+    0 22px 45px -24px rgba(0, 0, 0, 0.95);
+  animation: championGlow 4s ease-in-out infinite alternate;
+}
+
+/* 呼吸式金光，导出截图时按当前亮度定格 */
+@keyframes championGlow {
+  from {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 150, 0.30),
+      inset 0 0 26px rgba(212, 175, 55, 0.08),
+      0 0 18px -6px rgba(212, 175, 55, 0.42),
+      0 22px 45px -24px rgba(0, 0, 0, 0.95);
+  }
+  to {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 236, 180, 0.45),
+      inset 0 0 40px rgba(212, 175, 55, 0.16),
+      0 0 40px -4px rgba(212, 175, 55, 0.75),
+      0 26px 55px -24px rgba(0, 0, 0, 0.95);
+  }
+}
+.champion__info { flex: 1; min-width: 0; }
+.champion__tag { color: var(--gold); font-size: 13px; font-weight: 600; margin-bottom: 10px; }
+.champion__name { color: var(--text-main); font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+.champion__en { color: var(--text-sub); font-size: 13px; letter-spacing: 1px; }
+
+/* 右侧冠军照片占位框（矩形，灰底 + 虚线边框） */
+.champion__photo {
+  width: 110px; height: 140px; flex-shrink: 0;
+  background: var(--bg-placeholder);
+  border: 1.5px dashed var(--line-placeholder);
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-sub); font-size: 12px;
+  cursor: pointer; overflow: hidden; text-align: center;
+  line-height: 1.5; padding: 0;   /* 不留内边距，图片直接贴边裁切 */
+}
+
+/* 上传后的图片：居中裁切不拉伸，保持清晰 */
+.champion__photo img,
+.rank-item__avatar img {
+  width: 100%; height: 100%;
+  object-fit: cover;              /* 按比例裁切填满，不变形 */
+  display: block;
+  /* 缩小时走高质量缩放，边缘不发糊 */
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: high-quality;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+/* 冠军全身照：从上部开始裁切，头部不会被切掉 */
+.champion__photo img { object-position: center 15%; }
+/* 已经上传了照片：去掉虚线占位框，只留圆角裁切 */
+.champion__photo.has-img { border: none; padding: 0; }
+/* 圆形头像：居中裁切 */
+.rank-item__avatar img { object-position: center 30%; }
+
+/* ========== 三、排名列表 ========== */
+.rank-list { display: flex; flex-direction: column; gap: 12px; }
+
+/* 单条：深灰圆角长条 */
+.rank-item {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--bg-card); border-radius: 14px; padding: 14px 16px;
+}
+/* 红色序号 01~15 */
+.rank-item__num { color: var(--accent-red); font-size: 18px; font-weight: 800; width: 28px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+/* 排名变动状态 */
+.rank-item__status { width: 44px; flex-shrink: 0; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.status--rise { color: var(--rise-green); }  /* 上升 绿▲ */
+.status--fall { color: var(--fall-red); }    /* 下降 红▼ */
+.status--flat { color: var(--text-sub); font-weight: 400; } /* 持平 - */
+
+/* 圆形头像占位符 */
+.rank-item__avatar {
+  width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%;
+  background: var(--bg-placeholder);
+  border: 1.5px dashed var(--line-placeholder);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-sub); font-size: 10px;
+  cursor: pointer; overflow: hidden;
+}
+.rank-item__info { flex: 1; min-width: 0; }
+.rank-item__name { color: var(--text-main); font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+/* 家乡标注：名字下方的可编辑小字 */
+.rank-item__hometown {
+  color: #b9a98a; font-size: 11px; letter-spacing: 0.3px;
+  margin: 1px 0 4px;
+}
+.rank-item__hometown::before { content: "📍 "; font-size: 10px; }
+.rank-item__en { color: var(--text-sub); font-size: 12px; letter-spacing: 0.5px; }
+
+/* 每条右侧的删除按钮（导出图片时会自动隐藏，不进截图） */
+.rank-delete {
+  flex-shrink: 0;
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; color: #5c5c66;
+  border: 1px solid #33333a; border-radius: 50%;
+  font-size: 13px; line-height: 1; cursor: pointer;
+  transition: 0.2s ease;
+}
+.rank-delete:hover { color: var(--fall-red); border-color: var(--fall-red); }
+
+/* ===== 奖牌配色：第1金、第2银、第3铜，其余黑铁 ===== */
+/* 金色（第 1 名） */
+.rank-item--gold {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.22) 0%, rgba(35, 32, 24, 0.9) 45%, #191920 100%);
+  border: 1px solid rgba(212, 175, 55, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 231, 170, 0.35),
+    0 0 18px -6px rgba(212, 175, 55, 0.65);
+}
+.rank-item--gold .rank-item__num { color: #f2cf6b; text-shadow: 0 0 10px rgba(242, 207, 107, 0.45); }
+.rank-item--gold .rank-item__name { color: #ffe9b3; }
+.rank-item--gold .rank-item__avatar { border-color: rgba(212, 175, 55, 0.85); }
+
+/* 银色（第 2 名） */
+.rank-item--silver {
+  background: linear-gradient(135deg, rgba(196, 205, 216, 0.16) 0%, rgba(30, 33, 38, 0.9) 45%, #191c21 100%);
+  border: 1px solid rgba(196, 205, 216, 0.75);
+  box-shadow:
+    inset 0 1px 0 rgba(238, 243, 249, 0.28),
+    0 0 16px -8px rgba(196, 205, 216, 0.55);
+}
+.rank-item--silver .rank-item__num { color: #dae2ec; text-shadow: 0 0 10px rgba(218, 226, 236, 0.35); }
+.rank-item--silver .rank-item__name { color: #eef2f8; }
+.rank-item--silver .rank-item__avatar { border-color: rgba(196, 205, 216, 0.75); }
+
+/* 铜色（第 3 名） */
+.rank-item--bronze {
+  background: linear-gradient(135deg, rgba(184, 115, 51, 0.16) 0%, rgba(32, 26, 22, 0.9) 45%, #1a1714 100%);
+  border: 1px solid rgba(184, 115, 51, 0.55);
+  box-shadow: inset 0 1px 0 rgba(226, 160, 105, 0.18);
+}
+.rank-item--bronze .rank-item__num { color: #d08a4d; }
+.rank-item--bronze .rank-item__name { color: #f0e2d6; }
+.rank-item--bronze .rank-item__avatar { border-color: rgba(184, 115, 51, 0.5); }
+
+/* 黑铁色（第 4 名及以后） */
+.rank-item--iron {
+  background: linear-gradient(135deg, rgba(120, 128, 140, 0.10) 0%, rgba(26, 26, 30, 0.92) 45%, #17171a 100%);
+  border: 1px solid rgba(108, 116, 128, 0.45);
+  box-shadow: inset 0 1px 0 rgba(160, 170, 182, 0.14);
+}
+.rank-item--iron .rank-item__num { color: #98a1ad; }
+.rank-item--iron .rank-item__name { color: #dfe3e8; }
+.rank-item--iron .rank-item__avatar { border-color: rgba(108, 116, 128, 0.45); }
+
+/* 第 1 名额外加一枚小金冠标记（纯文字，不影响截图） */
+.rank-item--gold .rank-item__name::before {
+  content: "👑";
+  margin-right: 4px;
+  font-size: 14px;
+  vertical-align: 1px;
+}
+
+/* ========== 四、底部 Footer ========== */
+/* 只包含“数据更新时间”，在截图范围内 */
+.footer { margin-top: 26px; padding-bottom: 6px; }
+.footer__time { text-align: center; color: var(--text-sub); font-size: 12px; letter-spacing: 1px; }
+
+/* 操作按钮行：放在截图容器外面，不会被截进图里 */
+.actions {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 18px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;   /* 按钮多时自动换行，手机上不挤 */
+  gap: 10px;
+}
+.footer__reset {
+  background: var(--bg-card); color: var(--text-main);
+  border: 1px solid #33333a; border-radius: 20px;
+  padding: 8px 16px; font-size: 13px; cursor: pointer;
+  transition: 0.2s ease;
+}
+.footer__reset:hover { border-color: var(--accent-red); color: var(--accent-red); }
+
+/* 右下角：导出图片按钮（与左下还原按钮左右对称） */
+.footer__export {
+  background: var(--accent-red); color: #fff;
+  border: 1px solid var(--accent-red); border-radius: 20px;
+  padding: 8px 16px; font-size: 13px; cursor: pointer;
+  font-weight: 600; transition: 0.2s ease;
+}
+.footer__export:hover { background: #ff2d3f; }
+.footer__export:disabled { opacity: .6; cursor: wait; }
+
+/* 中间：添加 / 保存按钮（虚线描边，弱化于两个主按钮） */
+.footer__add,
+.footer__save {
+  background: transparent; color: var(--text-sub);
+  border: 1px dashed #4a4a52; border-radius: 20px;
+  padding: 8px 16px; font-size: 13px; cursor: pointer;
+  transition: 0.2s ease;
+}
+.footer__add:hover,
+.footer__save:hover { color: var(--text-main); border-color: var(--text-main); }
+
+/* 分享按钮：金色描边，与奖牌主题呼应 */
+.footer__share {
+  background: transparent; color: var(--gold);
+  border: 1px solid rgba(201, 162, 75, 0.55); border-radius: 20px;
+  padding: 8px 16px; font-size: 13px; cursor: pointer;
+  transition: 0.2s ease;
+}
+.footer__share:hover {
+  color: #ffe9b3;
+  border-color: var(--gold);
+  box-shadow: 0 0 14px -4px rgba(201, 162, 75, 0.7);
+}
+
+/* ===== 分享弹层（类似小程序分享卡片） ===== */
+.share-mask {
+  position: fixed; inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center;
+  padding: 20px; z-index: 99;
+}
+.share-mask.show { display: flex; }
+
+.share-card {
+  width: 100%; max-width: 366px;
+  background: linear-gradient(160deg, #17171c 0%, #101014 100%);
+  border: 1px solid rgba(201, 162, 75, 0.35);
+  border-radius: 16px;
+  padding: 18px;
+  box-shadow: 0 24px 60px -24px #000, 0 0 30px -14px rgba(201, 162, 75, 0.8);
+}
+
+/* 卡片头部：小图标 + 标题，模仿小程序分享卡 */
+.share-card__head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.share-card__icon {
+  width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+  background: linear-gradient(135deg, #2b2618, #141417);
+  border: 1px solid rgba(201, 162, 75, 0.6);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+}
+.share-card__title { font-size: 15px; font-weight: 700; color: var(--text-main); }
+.share-card__desc { font-size: 11px; color: var(--text-sub); margin-top: 3px; }
+
+/* 链接框 */
+.share-card__link {
+  display: block;
+  background: #0b0b0e; border: 1px solid #2c2c33; border-radius: 10px;
+  padding: 10px 12px; font-size: 11px; color: #8ab4ff;
+  word-break: break-all; line-height: 1.6; max-height: 64px; overflow-y: auto;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.share-card__link:hover { border-color: #4f6b96; color: #a8c8ff; }
+.share-card__linktip {
+  text-align: center; font-size: 10px; color: #6f747d;
+  margin-top: 6px;
+}
+
+/* 二维码区域（本地渲染，不用网络图片） */
+/* 二维码区：白底 + 足够大的静区（留白），手机上才扫得动 */
+.share-card__qr {
+  margin: 12px auto 8px;
+  width: 322px; height: 322px; max-width: 100%;
+  background: #fff; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 12px;
+}
+.share-card__qr canvas,
+.share-card__qr img {
+  display: block; width: 100%; height: 100%;
+  image-rendering: pixelated;   /* 放大时保持方块边缘锐利，不糊 */
+}
+/* 本地打开、二维码无法生成时的占位说明 */
+.share-card__qrtip {
+  color: #33343a; font-size: 11px; line-height: 1.6; text-align: center; font-weight: 600;
+}
+.share-card__close { margin-top: 10px; }
+
+.share-card__hint { text-align: center; font-size: 11px; color: var(--text-sub); margin-bottom: 14px; }
+
+.share-card__btns { display: flex; gap: 10px; }
+.share-card__btn {
+  flex: 1; border-radius: 12px; padding: 10px 0;
+  font-size: 13px; cursor: pointer; transition: 0.2s ease;
+}
+.share-card__btn--main {
+  background: var(--accent-red); color: #fff; border: 1px solid var(--accent-red);
+  font-weight: 600;
+}
+.share-card__btn--main:hover { background: #ff2d3f; }
+.share-card__btn--ghost {
+  background: transparent; color: var(--text-main); border: 1px solid #34343c;
+}
+.share-card__btn--ghost:hover { border-color: var(--text-sub); }
+
+/* 隐藏的全局文件选择框（供所有占位框共用） */
+.hidden-file { display: none; }
+
+/* 自动保存提示（右下角轻提示，2 秒后自动消失） */
+.save-toast {
+  position: fixed; right: 16px; bottom: 18px;
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #7ee2a8; font-size: 12px;
+  padding: 6px 12px; border-radius: 14px;
+  opacity: 0; transform: translateY(6px);
+  transition: 0.25s ease; pointer-events: none;
+  backdrop-filter: blur(6px);
+}
+.save-toast.show { opacity: 1; transform: translateY(0); }
+
+/* 只读模式徽标：访客打开时显示在头部下方 */
+.readonly-badge {
+  display: none;
+  align-items: center; gap: 6px;
+  align-self: flex-start;
+  margin: -8px 0 18px 18px;
+  padding: 4px 10px;
+  border: 1px solid rgba(138, 138, 147, 0.35);
+  border-radius: 12px;
+  color: var(--text-sub);
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.03);
+}
+</style>
+<!-- 截图库 html2canvas（用于把页面导出为图片） -->
+<script src="https://fastly.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<!-- 二维码库：我这里用 CDN 版；如果你要断网/微信内也能出码，把这行换成 qrcodejs 源码内嵌 -->
+<script src="https://fastly.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+<!-- ===== 截图容器开始：导出图片只截这一块，到“数据更新时间”为止 ===== -->
+<div class="page" id="captureArea">
+
+  <!-- 一、头部 -->
+  <header class="header">
+    <div class="header__bar"></div>
+    <div class="header__text">
+      <!-- 填：英文赛事标识（可点击修改） -->
+      <div class="header__eyebrow" contenteditable="true">BSC · OFFICIAL RANKINGS</div>
+      <!-- 填：榜单主标题（可点击修改） -->
+      <div class="header__title" contenteditable="true">BSC战绩排行榜</div>
+      <!-- 填：英文副标题（可点击修改） -->
+      <div class="header__subtitle" contenteditable="true">BSC · Win-Loss Record Rankings</div>
+    </div>
+  </header>
+
+  <!-- 访客打开时显示的只读提示（作者看不到） -->
+  <div class="readonly-badge" id="readonlyBadge">👁 只读查看 · 仅作者可编辑</div>
+
+  <!-- 二、冠军卡片 -->
+  <section class="champion">
+    <div class="champion__info">
+      <!-- 冠军标签（可点击修改） -->
+      <div class="champion__tag" contenteditable="true">👑 现任冠军</div>
+      <!-- 填：冠军中文姓名（可点击修改） -->
+      <div class="champion__name" contenteditable="true">选手名字</div>
+      <!-- 填：冠军英文姓名（可点击修改） -->
+      <div class="champion__en" contenteditable="true">PLAYER ENGLISH NAME</div>
+    </div>
+    <!-- 冠军照片占位框：点击上传本地照片 -->
+    <div class="champion__photo" data-role="upload">点击上传照片</div>
+  </section>
+
+  <!-- 三、排名列表（共 15 条） -->
+  <main class="rank-list">
+
+    <!-- 第 01 名：上升（绿色 ▲2） -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">01</div>
+      <!-- status--rise 上升 / status--fall 下降 / status--flat 持平；符号与数字可点击修改 -->
+      <div class="rank-item__status status--rise" contenteditable="true">▲2</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手一</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER ONE</div>
+      </div>
+    </div>
+
+    <!-- 第 02 名：持平（短横线 -） -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">02</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手二</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER TWO</div>
+      </div>
+    </div>
+
+    <!-- 第 03 名：下降（红色 ▼1） -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">03</div>
+      <div class="rank-item__status status--fall" contenteditable="true">▼1</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手三</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER THREE</div>
+      </div>
+    </div>
+
+    <!-- 第 04 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">04</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手四</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER FOUR</div>
+      </div>
+    </div>
+
+    <!-- 第 05 名：上升 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">05</div>
+      <div class="rank-item__status status--rise" contenteditable="true">▲1</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手五</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER FIVE</div>
+      </div>
+    </div>
+
+    <!-- 第 06 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">06</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手六</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER SIX</div>
+      </div>
+    </div>
+
+    <!-- 第 07 名：下降 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">07</div>
+      <div class="rank-item__status status--fall" contenteditable="true">▼2</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手七</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER SEVEN</div>
+      </div>
+    </div>
+
+    <!-- 第 08 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">08</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手八</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER EIGHT</div>
+      </div>
+    </div>
+
+    <!-- 第 09 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">09</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手九</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER NINE</div>
+      </div>
+    </div>
+
+    <!-- 第 10 名：上升 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">10</div>
+      <div class="rank-item__status status--rise" contenteditable="true">▲3</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手十</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER TEN</div>
+      </div>
+    </div>
+
+    <!-- 第 11 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">11</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手十一</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER ELEVEN</div>
+      </div>
+    </div>
+
+    <!-- 第 12 名：下降 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">12</div>
+      <div class="rank-item__status status--fall" contenteditable="true">▼1</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手十二</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER TWELVE</div>
+      </div>
+    </div>
+
+    <!-- 第 13 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">13</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手十三</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER THIRTEEN</div>
+      </div>
+    </div>
+
+    <!-- 第 14 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">14</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手十四</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER FOURTEEN</div>
+      </div>
+    </div>
+
+    <!-- 第 15 名：持平 -->
+    <div class="rank-item">
+      <div class="rank-item__num" contenteditable="true">15</div>
+      <div class="rank-item__status status--flat" contenteditable="true">-</div>
+      <div class="rank-item__avatar" data-role="upload">头像</div>
+      <div class="rank-item__info">
+        <div class="rank-item__name" contenteditable="true">选手十五</div>
+        <!-- 家乡标注：选手名字下方的可编辑小字 -->
+        <div class="rank-item__hometown" contenteditable="true">家乡：—</div>
+        <div class="rank-item__en" contenteditable="true">PLAYER FIFTEEN</div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- 四、底部：只保留数据更新时间，这一行是截图的最后一行 -->
+  <footer class="footer">
+    <!-- 填：数据更新日期（可点击修改） -->
+    <div class="footer__time" contenteditable="true">数据更新时间：XXXX年XX月XX日</div>
+  </footer>
+
+</div>
+<!-- ===== 截图容器结束 ===== -->
+
+<!-- 操作按钮行（在截图范围外，不会出现在导出的图片里） -->
+<div class="actions">
+  <!-- 还原按钮：点击刷新页面，恢复默认状态 -->
+  <button class="footer__reset" id="resetBtn" type="button">↻ 还原</button>
+  <!-- 添加选手按钮：在列表末尾追加一条 -->
+  <button class="footer__add" id="addBtn" type="button">＋ 添加选手</button>
+  <!-- 保存到桌面：生成网页快捷方式，双击直接打开线上发布版 -->
+  <button class="footer__save" id="saveBtn" type="button">💾 保存到桌面</button>
+  <!-- 分享按钮：弹出分享卡片，复制链接 / 扫码查看 -->
+  <button class="footer__share" id="shareBtn" type="button">🔗 分享</button>
+  <!-- 导出图片按钮：把榜单截到“数据更新时间”为止并保存为 PNG -->
+  <button class="footer__export" id="exportBtn" type="button">⬇ 导出图片</button>
+</div>
+
+<!-- ===== 分享弹层：类似小程序的分享卡片 ===== -->
+<div class="share-mask" id="shareMask">
+  <div class="share-card">
+    <div class="share-card__head">
+      <div class="share-card__icon">🏆</div>
+      <div>
+        <!-- 填：分享卡片标题 -->
+        <div class="share-card__title" id="shareTitle">BSC战绩排行榜</div>
+        <div class="share-card__desc">微信扫码或点链接查看 · 对方只读</div>
+      </div>
+    </div>
+
+    <!-- 二维码：微信「扫一扫」直接打开，本地生成，不依赖网络图片 -->
+    <div class="share-card__qr" id="shareQr"></div>
+    <div class="share-card__hint" id="shareHint">微信扫一扫 / 长按识别二维码</div>
+
+    <!-- 链接框：点击可直接在新窗口打开 -->
+    <a class="share-card__link" id="shareLink" href="#" target="_blank" rel="noopener">正在获取链接…</a>
+    <div class="share-card__linktip">点击上方链接可直接打开，或复制后发到微信</div>
+
+    <div class="share-card__btns">
+      <button class="share-card__btn share-card__btn--main" id="copyLinkBtn" type="button">复制链接</button>
+      <button class="share-card__btn share-card__btn--ghost" id="openLinkBtn" type="button">直接打开</button>
+    </div>
+    <button class="share-card__btn share-card__btn--ghost share-card__close" id="closeShareBtn" type="button">关闭</button>
+  </div>
+</div>
+
+  <!-- 隐藏的本地图片文件选择框（所有占位框共用） -->
+  <input type="file" id="fileInput" class="hidden-file" accept="image/*">
+
+<!-- 自动保存提示 -->
+<div class="save-toast" id="saveToast">✓ 已自动保存</div>
+
+<script>
+/* ==========================================================
+   本地图片上传替换逻辑
+   点击占位框 -> 触发文件选择 -> FileReader 读取 -> 渲染进占位框
+   ========================================================== */
+(function () {
+  const STORE_KEY = 'esports-rank-board-v2';        // 本地存储键名（改模板时建议换个新名字）
+  const captureArea = document.getElementById('captureArea');
+  const fileInput = document.getElementById('fileInput');
+  const toast = document.getElementById('saveToast');
+  let currentBox = null;  // 记录当前被点击的占位框
+  let toastTimer = null;
+  let saveWarned = false;
+
+  /* ---------- 权限：本人打开可编辑；别人拿到的是 ?view=1 只读链接 ---------- */
+  const params = new URLSearchParams(location.search);
+  // 默认就是作者模式；只有分享出去的 ?view=1 链接才是只读
+  let isOwner = params.get('view') !== '1';
+
+  /* ---------- 保存 / 恢复（浏览器本地存储，刷新不丢） ---------- */
+  function showToast(msg) {
+    if (!toast) return;
+    toast.textContent = msg || '✓ 已自动保存';
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 1600);
+  }
+
+  function save() {
+    if (!isOwner) return;   // 访客只读，不写入任何数据
+    try {
+      localStorage.setItem(STORE_KEY, captureArea.innerHTML);
+      showToast();
+    } catch (err) {
+      // 图片太多会超出浏览器约 5MB 的上限
+      if (!saveWarned) {
+        saveWarned = true;
+        alert('内容已超出浏览器本地存储上限，保存失败：建议少传几张图片。');
+      }
+    }
+  }
+
+  /* ---------- 分享链接自带数据：解析 #d=xxx，看到的就是作者那份内容 ---------- */
+  function b64ToUrl(s) {
+    return btoa(unescape(encodeURIComponent(s)))
+      .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function urlToB64(s) {
+    let t = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    return decodeURIComponent(escape(atob(t)));
+  }
+
+  // 从地址栏恢复内容，并强制只读
+  // #d= 完整版（含照片）；#s= 精简文字版（二维码用，体积只有几百字节）
+  let sharedData = null;
+  let sharedSlim = null;
+  (function () {
+    const hash = location.hash || '';
+    let m = hash.match(/[#&]d=([^&]+)/);
+    if (m) { try { sharedData = JSON.parse(urlToB64(m[1])); } catch (e) { sharedData = null; } }
+    if (!sharedData) {
+      m = hash.match(/[#&]s=([^&]+)/);
+      if (m) { try { sharedSlim = parseSlim(urlToB64(m[1])); } catch (e) { sharedSlim = null; } }
+    }
+  })();
+
+  // 精简文字版编码：1|标题|冠军|更新时间|01:状态码:名字:家乡|02:...
+  function cleanField(s) {
+    return String(s == null ? '' : s).replace(/[|:]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  // 精简格式（二维码用，字符少、码点大）：
+  // 2|标题|冠军|时间|状态码:名字:家乡|...      —— 纯文字
+  // 3|标题|冠军|时间|冠军照|状态码:名字:家乡|... —— 文字 + 冠军照片
+  // （名次靠位置决定，不再写 01/02 前缀）
+  function collectSlim(includeHometown, champPack) {
+    const parts = [
+      champPack ? '3' : '2',
+      cleanField(readText('.header__title')).slice(0, 20),
+      cleanField(readText('.champion__name')).slice(0, 12),
+      cleanField(readText('.footer__time')).slice(0, 20)
+    ];
+    if (champPack) parts.push(champPack);
+
+    const items = Array.prototype.slice.call(rankList.querySelectorAll('.rank-item'));
+    items.forEach(function (item) {
+      const st = item.querySelector('.rank-item__status');
+      const code = (st && st.classList.contains('status--rise')) ? 'r'
+                 : (st && st.classList.contains('status--fall')) ? 'f' : 'x';
+      const nameEl = item.querySelector('.rank-item__name');
+      const htEl = item.querySelector('.rank-item__hometown');
+      parts.push(
+        code + ':' +
+        cleanField(nameEl ? nameEl.textContent : '').slice(0, 6) +
+        (includeHometown ? ':' + cleanField(htEl ? htEl.textContent : '').slice(0, 6) : '')
+      );
+    });
+    return parts.join('|');
+  }
+
+  function parseSlim(text) {
+    const parts = String(text || '').split('|');
+    if (parts.length < 4) return null;
+    const v = parts[0];
+    if (v !== '1' && v !== '2' && v !== '3') return null;
+
+    const hasChamp = v === '3';
+    const start = hasChamp ? 5 : 4;
+    const rows = [];
+
+    if (v === '2' || v === '3') {
+      for (let i = start; i < parts.length; i++) {
+        const seg = parts[i].split(':');
+        if (seg.length < 2) continue;
+        rows.push([seg[0] || 'x', seg[1] || '', seg[2] || '']);
+      }
+    } else {
+      for (let i = start; i < parts.length; i++) {
+        const seg = parts[i].split(':');
+        if (seg.length < 3) continue;
+        rows.push([seg[1] || 'x', seg[2] || '', seg[3] || '']);
+      }
+    }
+
+    return {
+      t: parts[1] || '',
+      n: parts[2] || '',
+      u: parts[3] || '',
+      c: hasChamp ? (parts[4] || '') : '',
+      r: rows
+    };
+  }
+
+  // 带数据的分享链接：对方只读，且不覆盖自己本机的内容
+  if (sharedData || sharedSlim) {
+    isOwner = false;
+  } else if (isOwner) {
+    // 把上次保存的整块内容恢复回来（文字、图片、增删条目都会回来）
+    (function restore() {
+      let saved = null;
+      try { saved = localStorage.getItem(STORE_KEY); } catch (e) {}
+      if (saved) captureArea.innerHTML = saved;
+    })();
+  }
+
+  // 用事件委托绑定上传：新增的条目也自动生效，不用重新绑定
+  document.addEventListener('click', function (e) {
+    const box = e.target.closest('[data-role="upload"]');
+    if (!box) return;
+    if (!isOwner) {                 // 访客只读：点图片框不弹选择文件
+      return;
+    }
+    currentBox = box;
+    fileInput.value = ''; // 清空上次选择，保证重复选同一文件也能触发 change
+    fileInput.click();
+  });
+
+  // 选中文件后：压缩 -> 渲染 -> 保存
+  fileInput.addEventListener('change', function (e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file || !currentBox) return;
+    const box = currentBox; // 先抓住目标框，避免异步过程中被改
+
+    const reader = new FileReader();
+    reader.onload = function (ev) {
+      const raw = new Image();
+      raw.onload = function () {
+        // 最长边压到 900px：够清晰，又不至于撑爆本地存储
+        const maxSide = 900;
+        let w = raw.naturalWidth, h = raw.naturalHeight;
+        if (Math.max(w, h) > maxSide) {
+          const ratio = maxSide / Math.max(w, h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+
+        const cv = document.createElement('canvas');
+        cv.width = w; cv.height = h;
+        const ctx = cv.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';   // 高质量缩放，缩小后依然锐利
+        ctx.drawImage(raw, 0, 0, w, h);
+
+        // 用高质量 JPEG 落地，体积小、颜色不发灰
+        box.innerHTML = '';
+        const img = document.createElement('img');
+        img.src = cv.toDataURL('image/jpeg', 0.92);
+        img.alt = '选手图片';
+        box.appendChild(img);
+        box.classList.add('has-img');
+
+        save(); // 换图后立即保存
+      };
+      raw.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  /* ==========================================================
+     列表增删
+     1) 自动重排序号（01、02、03…）
+     2) 添加：在列表末尾追加一条空条目
+     3) 删除：点条目右侧的 ✕ 移除该条
+     ========================================================== */
+  const rankList = document.querySelector('.rank-list');
+
+  // 给每条选手补上“家乡”可编辑字段（旧存档里没有时自动补齐）
+  function ensureHometown(item) {
+    if (item.querySelector('.rank-item__hometown')) return;
+    const hometown = document.createElement('div');
+    hometown.className = 'rank-item__hometown';
+    hometown.setAttribute('contenteditable', 'true');
+    hometown.textContent = '家乡：—';
+    const name = item.querySelector('.rank-item__name');
+    if (name) name.after(hometown); else item.prepend(hometown);
+  }
+  rankList.querySelectorAll('.rank-item').forEach(ensureHometown);
+
+  // 重排序号，并按位置套奖牌色（第1金 / 第2银 / 第3铜 / 其余黑铁）
+  function renumber() {
+    rankList.querySelectorAll('.rank-item__num').forEach(function (numEl, i) {
+      numEl.textContent = String(i + 1).padStart(2, '0');
+    });
+
+    rankList.querySelectorAll('.rank-item').forEach(function (item, i) {
+      item.classList.remove('rank-item--gold', 'rank-item--silver', 'rank-item--bronze', 'rank-item--iron');
+      if (i === 0) item.classList.add('rank-item--gold');        // 第 1 名：金
+      else if (i === 1) item.classList.add('rank-item--silver'); // 第 2 名：银
+      else if (i === 2) item.classList.add('rank-item--bronze'); // 第 3 名：铜
+      else item.classList.add('rank-item--iron');                // 第 4 起：黑铁
+    });
+  }
+
+  // 给每条加一个删除按钮（不写进 HTML，避免重复维护）
+  function bindDeleteButtons() {
+    rankList.querySelectorAll('.rank-item').forEach(function (item) {
+      if (item.querySelector('.rank-delete')) return; // 已有则跳过
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'rank-delete';
+      btn.setAttribute('aria-label', '删除该选手'); // 无障碍标签
+      btn.textContent = '✕';                        // 可改成 ×
+      item.appendChild(btn);
+    });
+  }
+
+  /* ---------- 渲染分享链接里带过来的内容（对方只读查看） ---------- */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function readText(sel) {
+    const el = captureArea.querySelector(sel);
+    return el ? el.textContent : '';
+  }
+
+  function writeText(sel, val) {
+    const el = captureArea.querySelector(sel);
+    if (el && val != null) el.textContent = val;
+  }
+
+  // 分享里的图片是「w:base64」/「j:base64」压缩包（省掉 data:image/... 前缀），旧链接可能还是完整 dataURL
+  function imgSrc(pack) {
+    if (!pack) return '';
+    if (pack.indexOf('w:') === 0) return 'data:image/webp;base64,' + pack.slice(2);
+    if (pack.indexOf('j:') === 0) return 'data:image/jpeg;base64,' + pack.slice(2);
+    return pack;
+  }
+
+  // 把分享数据还原成页面：标题、冠军、每一条选手、头像照片
+  function renderPacked(data) {
+    const h = data.h || [];
+    writeText('.header__eyebrow', h[0]);
+    writeText('.header__title', h[1]);
+    writeText('.header__subtitle', h[2]);
+    writeText('.champion__tag', h[3]);
+    writeText('.champion__name', h[4]);
+    writeText('.champion__en', h[5]);
+    writeText('.footer__time', h[6]);
+
+    // 冠军照片
+    const cap = captureArea.querySelector('.champion__photo');
+    if (cap) {
+      if (data.c) {
+        cap.innerHTML = '<img src="' + imgSrc(data.c) + '" alt="冠军照片">';
+        cap.classList.add('has-img');
+      } else cap.textContent = '点击上传照片';
+    }
+
+    // 选手列表
+    const rows = data.r || [];
+    rankList.innerHTML = '';
+    rows.forEach(function (row, i) {
+      // row = [状态代码 r/f/x, 状态文字, 名字, 英文名, 家乡, 头像 base64]
+      const code = row[0] === 'r' ? 'status--rise' : (row[0] === 'f' ? 'status--fall' : 'status--flat');
+      const item = document.createElement('div');
+      item.className = 'rank-item';
+      item.innerHTML =
+        '<div class="rank-item__num" contenteditable="true">' + String(i + 1).padStart(2, '0') + '</div>' +
+        '<div class="rank-item__status ' + code + '" contenteditable="true">' + esc(row[1]) + '</div>' +
+        '<div class="rank-item__avatar" data-role="upload">' +
+          (row[5] ? '<img src="' + imgSrc(row[5]) + '" alt="选手头像">' : '头像') +
+        '</div>' +
+        '<div class="rank-item__info">' +
+          '<div class="rank-item__name" contenteditable="true">' + esc(row[2]) + '</div>' +
+          '<div class="rank-item__hometown" contenteditable="true">' + esc(row[4]) + '</div>' +
+          '<div class="rank-item__en" contenteditable="true">' + esc(row[3]) + '</div>' +
+        '</div>';
+      rankList.appendChild(item);
+    });
+  }
+
+  // 精简版还原：标题、冠军、时间、名次/状态/名字/家乡
+  // （二维码容量小：文字一定有，冠军照若能塞下也会带上，选手头像留在链接里）
+  function renderSlim(d) {
+    if (!d) return;
+    writeText('.header__title', d.t);
+    writeText('.champion__name', d.n);
+    writeText('.footer__time', d.u);
+
+    // 二维码版不带冠军英文名，直接隐藏，避免留一行占位文字
+    const champEn = captureArea.querySelector('.champion__en');
+    if (champEn) champEn.style.display = 'none';
+
+    if (d.c) {
+      const cap = captureArea.querySelector('.champion__photo');
+      if (cap) {
+        cap.innerHTML = '<img src="' + imgSrc(d.c) + '" alt="冠军照片">';
+        cap.classList.add('has-img');
+      }
+    }
+
+    rankList.innerHTML = '';
+    d.r.forEach(function (row, i) {
+      const code = row[0] === 'r' ? 'status--rise' : (row[0] === 'f' ? 'status--fall' : 'status--flat');
+      const sym = row[0] === 'r' ? '▲' : (row[0] === 'f' ? '▼' : '-');
+      const item = document.createElement('div');
+      item.className = 'rank-item';
+      item.innerHTML =
+        '<div class="rank-item__num">' + String(i + 1).padStart(2, '0') + '</div>' +
+        '<div class="rank-item__status ' + code + '">' + sym + '</div>' +
+        '<div class="rank-item__avatar">头像</div>' +
+        '<div class="rank-item__info">' +
+          '<div class="rank-item__name">' + esc(row[1]) + '</div>' +
+          (row[2] ? '<div class="rank-item__hometown">' + esc(row[2]) + '</div>' : '') +
+        '</div>';
+      rankList.appendChild(item);
+    });
+  }
+
+  // 初始化：先还原分享内容，再加按钮、排序号
+  if (sharedData) renderPacked(sharedData);
+  else if (sharedSlim) renderSlim(sharedSlim);
+  if (isOwner) bindDeleteButtons();
+  renumber();
+  if (!isOwner) applyReadOnly();
+
+  /* 只读模式：去掉所有可编辑能力，隐藏编辑相关按钮 */
+  function applyReadOnly() {
+    // 1) 全部文字变成普通文本，点不进去
+    captureArea.querySelectorAll('[contenteditable]').forEach(function (el) {
+      el.removeAttribute('contenteditable');
+    });
+    // 2) 显示只读徽标
+    const badge = document.getElementById('readonlyBadge');
+    if (badge) badge.style.display = 'flex';
+    // 3) 隐藏「添加选手」「还原」，保留分享 / 导出
+    ['addBtn', 'saveBtn', 'resetBtn'].forEach(function (id) {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.display = 'none';
+    });
+    // 4) 清掉可能残留的删除按钮
+    document.querySelectorAll('.rank-delete').forEach(function (el) { el.remove(); });
+  }
+
+  // 留一份原始条目做模板，全部删光后也能继续添加
+  const itemTemplate = rankList.firstElementChild
+    ? rankList.firstElementChild.cloneNode(true)
+    : createEmptyItem();
+
+  // 列表被删空时，用它生成一条标准条目
+  function createEmptyItem() {
+    const el = document.createElement('div');
+    el.className = 'rank-item';
+    el.innerHTML =
+      '<div class="rank-item__num" contenteditable="true">01</div>' +
+      '<div class="rank-item__status status--flat" contenteditable="true">-</div>' +
+      '<div class="rank-item__avatar" data-role="upload">头像</div>' +
+      '<div class="rank-item__info">' +
+        '<div class="rank-item__name" contenteditable="true">新选手</div>' +
+        '<div class="rank-item__hometown" contenteditable="true">家乡：—</div>' +
+        '<div class="rank-item__en" contenteditable="true">NEW PLAYER</div>' +
+      '</div>';
+    return el;
+  }
+
+  // 删除：委托到列表上，兼容后加的条目
+  rankList.addEventListener('click', function (e) {
+    const del = e.target.closest('.rank-delete');
+    if (!del) return;
+    const item = del.closest('.rank-item');
+    if (!item) return;
+    if (confirm('确定删除这一位选手吗？')) {
+      item.remove();
+      renumber(); // 删除后重新排序号
+      save();     // 保存到本地
+    }
+  });
+
+  // 添加：复制模板结构，重置为默认内容
+  document.getElementById('addBtn').addEventListener('click', function () {
+    const item = itemTemplate.cloneNode(true); // 深拷贝，保留结构和样式
+
+    // 头像重置为占位文字（拷贝可能带着已上传的图片）
+    const avatar = item.querySelector('.rank-item__avatar');
+    avatar.innerHTML = '头像';
+    avatar.style.background = ''; // 还原底色（若之前设过）
+
+    // 状态重置为持平
+    const status = item.querySelector('.rank-item__status');
+    status.className = 'rank-item__status status--flat';
+    status.textContent = '-';
+
+    // 名字重置为默认文案
+    item.querySelector('.rank-item__name').textContent = '新选手';
+    item.querySelector('.rank-item__en').textContent = 'NEW PLAYER';
+    const hometown = item.querySelector('.rank-item__hometown');
+    if (hometown) hometown.textContent = '家乡：—';
+
+    rankList.appendChild(item);
+    renumber(); // 新条目自动排到下一个序号
+    save();     // 保存新增的条目
+  });
+
+  /* ---------- 自动保存：打字、换图、增删、失焦、切走页面都会立即存 ---------- */
+  let typingTimer = null;
+  // 输入文字：停顿 400ms 就写一次本地
+  captureArea.addEventListener('input', function () {
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(save, 400);
+  });
+  // 离开编辑框 / 切走标签页时，立刻补存一次，避免刚打完字就关掉丢内容
+  captureArea.addEventListener('focusout', function () {
+    clearTimeout(typingTimer);
+    save();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && isOwner) save();
+  });
+  window.addEventListener('pagehide', function () {
+    if (isOwner) save();
+  });
+
+  /* 手动保存：把「线上发布版」的网页快捷方式保存到桌面，双击直接打开网页 */
+  document.getElementById('saveBtn').addEventListener('click', function () {
+    save();            // 先存本地，保底不丢
+    exportShortcut();  // 再弹出“另存为”，让你选桌面
+  });
+
+  // 生成文件名用的日期
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' +
+           String(d.getMonth() + 1).padStart(2, '0') + '-' +
+           String(d.getDate()).padStart(2, '0');
+  }
+
+  // 快捷方式文件内容：Windows 用 .url，macOS 用 .webloc
+  function isMacOS() {
+    return /Macintosh|Mac OS X/i.test(navigator.userAgent);
+  }
+
+  function shortcutContent(url) {
+    if (isMacOS()) {
+      return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n' +
+        '<plist version="1.0"><dict><key>URL</key><string>' + url + '</string></dict></plist>\n';
+    }
+    // Windows 的资源管理器直接识别 .url 这种格式
+    return '[InternetShortcut]\nURL=' + url + '\nIconIndex=0\n';
+  }
+
+  // 弹出“另存为”：选好桌面文件夹，保存一个双击即打开网页的快捷方式
+  async function exportShortcut() {
+    const url = ONLINE_URL;                 // 快捷方式指向线上发布版
+    const mac = isMacOS();
+    const fileName = 'BSC战绩排行榜' + (mac ? '.webloc' : '.url');
+    const content = shortcutContent(url);
+
+    if (window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({ suggestedName: fileName });
+        const writable = await handle.createWritable();
+        await writable.write(content);
+        await writable.close();
+        showToast('✓ 已保存快捷方式，双击即打开网页');
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;   // 用户自己取消
+        console.warn('保存快捷方式失败，改用下载：', err);
+      }
+    }
+
+    // Safari / iOS 等不支持选择位置：下载后拖到桌面即可
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 3000);
+
+    alert('已下载快捷方式文件：' + fileName + '\n把它拖到桌面，双击即可打开线上发布版网页。');
+  }
+
+  /* 还原按钮：清空本地保存并刷新，回到出厂模板 */
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    if (!confirm('还原将清除所有已编辑内容和上传的图片，确定吗？')) return;
+    try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    location.reload();
+  });
+
+  /* ==========================================================
+     分享：把「当前这份内容」打包进链接（JSON -> base64）
+     - 链接（含照片）：点开 / 复制后打开 = 看到全部内容
+     - 二维码：容量约 3KB 放不下照片，只放文字（名字/家乡/名次）
+     ========================================================== */
+  const shareBtn = document.getElementById('shareBtn');
+  const shareMask = document.getElementById('shareMask');
+  const shareLink = document.getElementById('shareLink');
+  const shareQr = document.getElementById('shareQr');
+  const shareHint = document.getElementById('shareHint');
+
+  /* 发布好的线上地址：本地双击打开（file://）时没有公网链接，
+     分享和「保存到桌面」用的都是这个地址。换了新的发布链接后，改这一行即可。 */
+  const ONLINE_URL = 'https://4mmzh2s1srweg.doubao.link/app/app_17k5v2d2tr9';
+
+  let lastFullUrl = '';   // 「复制链接 / 直接打开」用完整版（带照片）
+
+  // 站点地址：本地打开时用线上发布版地址
+  function shareBase() {
+    if (location.protocol === 'file:') return ONLINE_URL;
+    return location.href.split('#')[0].split('?')[0];
+  }
+
+  /* 图片压缩档位：数组越靠前越清晰、体积越大。
+     分享时从第一档往下试，直到二维码装得下为止。 */
+  const TIERS = [
+    { avatar: 56, aq: 0.40, champ: 132, cq: 0.48 },   // ①分享链接默认用这档
+    { avatar: 52, aq: 0.36, champ: 120, cq: 0.42 },   // ②
+    { avatar: 42, aq: 0.30, champ: 96,  cq: 0.36 },   // ③
+    { avatar: 34, aq: 0.24, champ: 76,  cq: 0.30 },   // ④
+    { avatar: 26, aq: 0.18, champ: 60,  cq: 0.24 }    // ⑤最省
+  ];
+
+  /* 二维码长度上限：超过这个字符数，qrcodejs 直接装不下 */
+  const QR_MAX = 2950;
+
+  /* 码点矩阵边长上限：超过这个值，码点就被压到 2.5px 以下，屏幕扫不动 */
+  const QR_GOOD_MODULES = 137;
+
+  let lastQrModules = 0;   // 最近一枚二维码的矩阵边长（makeQr 写入）
+
+  // 同一张图会被多个档位反复压缩，先缓存解码后的 Image，避免重复解码
+  const IMG_CACHE = new Map();
+
+  function loadImg(src) {
+    return new Promise(function (resolve) {
+      if (!src || src.indexOf('data:') !== 0) return resolve(null);
+      if (IMG_CACHE.has(src)) return resolve(IMG_CACHE.get(src));
+      const raw = new Image();
+      raw.onload = function () { IMG_CACHE.set(src, raw); resolve(raw); };
+      raw.onerror = function () { resolve(null); };
+      raw.src = src;
+    });
+  }
+
+  /* ---------- 去掉浏览器编码图片时自动塞进去的 ICC 色彩配置块 ----------
+     实测：一张 28×28 的 WebP 里，ICC 块占 456 字节，比图像本身还大 10 倍。
+     16 张图光 ICC 就要 7KB，分享链接一大半长度都是它。剥掉之后链接能短 60% 以上。 */
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+
+  function bytesToB64(u) {
+    let s = '';
+    const CH = 0x8000;
+    for (let i = 0; i < u.length; i += CH) {
+      s += String.fromCharCode.apply(null, u.subarray(i, i + CH));
+    }
+    return btoa(s);
+  }
+
+  function stripIcc(u) {
+    try {
+      // WebP：RIFF 容器，去掉 ICCP 块
+      if (u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46) {
+        let p = 12, hasIcc = false;
+        const chunks = [];
+        while (p + 8 <= u.length) {
+          const id = String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]);
+          const sz = u[p + 4] | (u[p + 5] << 8) | (u[p + 6] << 16) | (u[p + 7] << 24);
+          if (sz < 0 || p + 8 + sz > u.length) break;
+          chunks.push({ id: id, start: p, size: sz });
+          if (id === 'ICCP') hasIcc = true;
+          p += 8 + sz + (sz & 1);
+        }
+        if (!hasIcc) return u;
+
+        let total = 12;
+        chunks.forEach(function (c) { if (c.id !== 'ICCP') total += 8 + c.size + (c.size & 1); });
+
+        const out = new Uint8Array(total);
+        out.set(u.subarray(0, 12), 0);
+        let w = 12;
+        chunks.forEach(function (c) {
+          if (c.id === 'ICCP') return;
+          out.set(u.subarray(c.start, c.start + 8), w);
+          const body = u.subarray(c.start + 8, c.start + 8 + c.size);
+          out.set(body, w + 8);
+          if (c.id === 'VP8X' && c.size >= 1) {
+            out[w + 8] = body[0] & ~0x20;               // 清掉「带 ICC」标志位
+          }
+          w += 8 + c.size + (c.size & 1);
+        });
+        const riffSize = total - 8;
+        out[4] = riffSize & 0xff; out[5] = (riffSize >> 8) & 0xff;
+        out[6] = (riffSize >> 16) & 0xff; out[7] = (riffSize >> 24) & 0xff;
+        return out;
+      }
+
+      // JPEG：去掉 APP2 里的 ICC_PROFILE 段
+      if (u[0] === 0xff && u[1] === 0xd8) {
+        let p = 2;
+        const keep = [u.subarray(0, 2)];
+        while (p + 4 <= u.length) {
+          if (u[p] !== 0xff) break;
+          const marker = u[p + 1];
+          if (marker === 0xda) { keep.push(u.subarray(p)); break; }   // SOS 之后是图像数据
+          const len = (u[p + 2] << 8) | u[p + 3];
+          const seg = u.subarray(p, p + 2 + len);
+          const isIcc = marker === 0xe2 && String.fromCharCode.apply(null, seg.subarray(4, 15)) === 'ICC_PROFILE';
+          if (!isIcc) keep.push(seg);
+          p += 2 + len;
+        }
+        let total = 0;
+        keep.forEach(function (s) { total += s.length; });
+        const out = new Uint8Array(total);
+        let off = 0;
+        keep.forEach(function (s) { out.set(s, off); off += s.length; });
+        return out;
+      }
+      return u;
+    } catch (err) {
+      return u;
+    }
+  }
+
+  /* 压成缩略图：WebP 优先（同画质体积最小），并剥掉 ICC 块。
+     返回 "w:<纯base64>" —— 连 data:image/webp;base64, 前缀都省了 */
+  async function thumb(src, maxSide, quality) {
+    const raw = await loadImg(src);
+    if (!raw) return '';
+    let w = raw.naturalWidth, h = raw.naturalHeight;
+    const ratio = Math.min(1, maxSide / Math.max(w, h));
+    w = Math.max(1, Math.round(w * ratio));
+    h = Math.max(1, Math.round(h * ratio));
+
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(raw, 0, 0, w, h);
+
+    let durl = cv.toDataURL('image/webp', quality);     // 不支持 webp 的浏览器会返回 png
+    let tag = 'w';
+    if (durl.indexOf('data:image/webp') !== 0) {
+      durl = cv.toDataURL('image/jpeg', quality);
+      tag = 'j';
+    }
+    const b64 = durl.split(',')[1] || '';
+    if (!b64) return '';
+    return tag + ':' + bytesToB64(stripIcc(b64ToBytes(b64)));
+  }
+
+  // 收集当前榜单内容；withImages=false 时不带任何图片（纯文字二维码用）
+  async function collectData(tier, withImages) {
+    const data = {
+      h: [
+        readText('.header__eyebrow'),
+        readText('.header__title'),
+        readText('.header__subtitle'),
+        readText('.champion__tag'),
+        readText('.champion__name'),
+        readText('.champion__en'),
+        readText('.footer__time')
+      ],
+      c: '',
+      r: []
+    };
+
+    const capImg = captureArea.querySelector('.champion__photo img');
+    if (withImages && capImg) {
+      data.c = await thumb(capImg.getAttribute('src'), tier.champ, tier.cq);
+    }
+
+    const items = Array.prototype.slice.call(rankList.querySelectorAll('.rank-item'));
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const st = item.querySelector('.rank-item__status');
+      const code = (st && st.classList.contains('status--rise')) ? 'r'
+                 : (st && st.classList.contains('status--fall')) ? 'f' : 'x';
+      const nameEl = item.querySelector('.rank-item__name');
+      const enEl = item.querySelector('.rank-item__en');
+      const htEl = item.querySelector('.rank-item__hometown');
+      const avatarImg = item.querySelector('.rank-item__avatar img');
+
+      data.r.push([
+        code,
+        st ? st.textContent.trim() : '-',
+        nameEl ? nameEl.textContent : '',
+        enEl ? enEl.textContent : '',
+        htEl ? htEl.textContent : '',
+        (withImages && avatarImg)
+          ? await thumb(avatarImg.getAttribute('src'), tier.avatar, tier.aq)
+          : ''
+      ]);
+    }
+    return data;
+  }
+
+  // 打包成只读链接：?view=1 + #d=数据
+  function packLink(data) {
+    return shareBase() + '?view=1#d=' + b64ToUrl(JSON.stringify(data));
+  }
+
+  function makeQr(url) {
+    if (!shareQr) return 0;
+    shareQr.innerHTML = '';
+    if (typeof window.QRCode !== 'function') {
+      shareQr.innerHTML = '<div class="share-card__qrtip">二维码库未加载<br>请用下方链接打开</div>';
+      return 0;
+    }
+
+    try {
+      // 先让 qrcodejs 只算出“码矩阵”，不用它的画布（它的绘制带抗锯齿，边缘发虚）
+      const holder = document.createElement('div');
+      holder.style.display = 'none';
+      document.body.appendChild(holder);
+      // 内容长就用 L 级（码点更少、单点更大，屏幕上更好扫）；短内容用 M 级更稳
+      const level = url.length > 1200
+        ? window.QRCode.CorrectLevel.L
+        : window.QRCode.CorrectLevel.M;
+
+      const qr = new window.QRCode(holder, {
+        text: url,
+        width: 40,
+        height: 40,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: level
+      });
+      const model = qr._oQRCode;
+      document.body.removeChild(holder);
+      if (!model) throw new Error('no matrix');
+
+      const count = model.getModuleCount();
+      const quiet = 4;                      // 四模块静区：相机/扫码枪找定位图案必备
+      const total = count + quiet * 2;
+
+      /* 按屏幕实际像素反推码点大小：让 1 个码点正好等于整数个物理像素，
+         再反向设置 CSS 宽度，浏览器就不会做半像素缩放，边缘绝对干净。 */
+      const dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+      const boxCss = Math.max(160, (shareQr.clientWidth || 300) - 24);
+      let cell = Math.floor((boxCss * dpr) / total);
+      if (cell < 2) cell = 2;
+      const size = cell * total;
+
+      const cv = document.createElement('canvas');
+      cv.width = size; cv.height = size;
+      cv.style.width = (size / dpr) + 'px';
+      cv.style.height = (size / dpr) + 'px';
+      cv.style.maxWidth = '100%';
+      cv.style.maxHeight = '100%';
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#000000';
+      for (let r = 0; r < count; r++) {
+        for (let c = 0; c < count; c++) {
+          if (model.isDark(r, c)) {
+            ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+          }
+        }
+      }
+      shareQr.appendChild(cv);
+      lastQrModules = count;
+      return count;                 // 返回码点矩阵边长，用来判断这枚码够不够疏松
+    } catch (err) {
+      shareQr.innerHTML = '<div class="share-card__qrtip">内容过大<br>二维码生成失败<br>请用下方链接打开</div>';
+      lastQrModules = 999;
+      return 0;
+    }
+  }
+
+  shareBtn.addEventListener('click', async function () {
+    const isLocal = location.protocol === 'file:';
+
+    shareMask.classList.add('show');
+    shareQr.innerHTML = '';
+    shareLink.removeAttribute('href');
+    shareLink.textContent = '正在打包当前内容…';
+    shareHint.textContent = '正在生成分享链接（含你上传的内容）…';
+
+    // 1) 先做最清晰的一档：给「复制链接 / 直接打开」用
+    const bestData = await collectData(TIERS[0], true);
+    const bestUrl = packLink(bestData);
+    lastFullUrl = bestUrl;
+    shareLink.textContent = bestUrl.length > 70
+      ? bestUrl.slice(0, 70) + ' …（点击打开完整内容）'
+      : bestUrl;
+    shareLink.href = bestUrl;
+
+    // 2) 二维码：从最清晰档开始往下试，直到「码点矩阵」够疏松、手机扫得动
+    //    装得下 -> 扫码打开的就是带照片的完整版，和复制链接看到的一样
+    let mode = '';
+    for (let i = 0; i < TIERS.length; i++) {
+      const url = (i === 0) ? bestUrl : packLink(await collectData(TIERS[i], true));
+      if (url.length > QR_MAX) continue;          // 超过二维码总容量，直接放弃这档
+      if (makeQr(url) && lastQrModules <= QR_GOOD_MODULES) { mode = 'photo'; break; }
+      shareHint.textContent = '正在压缩照片，尽量塞进二维码…';
+    }
+
+    // 3) 照片太多、二维码装不下完整版：至少把「冠军照」带进二维码
+    if (!mode) {
+      const capImg = captureArea.querySelector('.champion__photo img');
+      const capSrc = capImg ? capImg.getAttribute('src') : '';
+      const champSizes = [112, 96, 80, 64];
+      for (let k = 0; k < champSizes.length && !mode; k++) {
+        const champPack = capSrc ? await thumb(capSrc, champSizes[k], 0.4) : '';
+        let body = collectSlim(true, champPack);
+        let slimUrl = shareBase() + '?view=1#s=' + b64ToUrl(body);
+        if (slimUrl.length > QR_MAX) {
+          body = collectSlim(false, champPack);
+          slimUrl = shareBase() + '?view=1#s=' + b64ToUrl(body);
+        }
+        if (slimUrl.length <= QR_MAX && makeQr(slimUrl) && lastQrModules <= QR_GOOD_MODULES) {
+          mode = 'champ';
+        }
+      }
+    }
+
+    // 4) 连冠军照都塞不进去：纯文字版（名次/升降/姓名）
+    if (!mode) {
+      let body = collectSlim(true);
+      let slimUrl = shareBase() + '?view=1#s=' + b64ToUrl(body);
+      if (slimUrl.length > QR_MAX) {
+        body = collectSlim(false);
+        slimUrl = shareBase() + '?view=1#s=' + b64ToUrl(body);
+      }
+      let ok = (slimUrl.length <= QR_MAX) && makeQr(slimUrl) && lastQrModules <= QR_GOOD_MODULES;
+      if (!ok) ok = makeQr(shareBase() + '?view=1') && lastQrModules <= QR_GOOD_MODULES;
+      mode = ok ? 'text' : 'fail';
+    }
+
+    if (mode === 'photo') {
+      shareHint.textContent = '扫码打开 = 带照片的完整排行榜（只读）';
+    } else if (mode === 'champ') {
+      shareHint.textContent = '扫码看冠军照 + 全部名次名单 · 选手头像点链接看';
+    } else if (mode === 'text') {
+      shareHint.textContent = '扫码看名次名单 · 照片点/复制下方链接看';
+    } else {
+      shareHint.textContent = '二维码生成失败 · 点/复制链接查看完整内容';
+    }
+    if (isLocal) shareHint.textContent += '（本地打开，分享指向线上发布版）';
+  });
+
+  // 「直接打开」：新窗口访问完整链接，等于预览对方的只读效果
+  document.getElementById('openLinkBtn').addEventListener('click', function () {
+    if (!lastFullUrl) return;
+    window.open(lastFullUrl, '_blank', 'noopener');
+  });
+
+  // 关闭：点遮罩空白处或关闭按钮
+  document.getElementById('closeShareBtn').addEventListener('click', function () {
+    shareMask.classList.remove('show');
+  });
+  shareMask.addEventListener('click', function (e) {
+    if (e.target === shareMask) shareMask.classList.remove('show');
+  });
+
+  // 复制链接：复制「完整版」（带照片），优先用剪贴板 API，失败则退回 execCommand
+  document.getElementById('copyLinkBtn').addEventListener('click', async function () {
+    const url = lastFullUrl || shareBase() + '?view=1';
+
+    try {
+      await navigator.clipboard.writeText(url);
+      this.textContent = '已复制 ✓';
+    } catch (err) {
+      // 旧浏览器兜底
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      this.textContent = '已复制 ✓';
+    }
+
+    const btn = this;
+    setTimeout(function () { btn.textContent = '复制链接'; }, 1500);
+  });
+
+  /* ==========================================================
+     导出图片：用 html2canvas 把整页渲染成 PNG 并下载
+     导出时会临时隐藏两个按钮，避免截进图里
+     ========================================================== */
+  const exportBtn = document.getElementById('exportBtn');
+
+  exportBtn.addEventListener('click', async function () {
+    // 截图库未加载成功时给出提示
+    if (typeof window.html2canvas !== 'function') {
+      alert('截图库加载失败，请联网后刷新页面重试');
+      return;
+    }
+
+    const originalText = exportBtn.textContent;
+    exportBtn.disabled = true;
+    exportBtn.textContent = '生成中...';
+
+    // 先让正在编辑的输入框失焦，避免光标/高亮被截图
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+
+    try {
+      // 只截取 #captureArea（头部 → 列表 → 数据更新时间），按钮在容器外不会被截进去
+      const area = document.getElementById('captureArea');
+      const canvas = await window.html2canvas(area, {
+        backgroundColor: '#0d0d10',              // 导出图底色与页面一致
+        scale: 2,                                 // 2 倍分辨率，导出更清晰
+        useCORS: true,
+        logging: false,
+        width: area.offsetWidth,
+        height: area.offsetHeight,
+        // 克隆文档里隐藏删除按钮，导出图更干净
+        onclone: function (doc) {
+          doc.querySelectorAll('.rank-delete').forEach(function (el) {
+            el.style.display = 'none';
+          });
+          // 只读徽标也不进图
+          doc.querySelectorAll('.readonly-badge').forEach(function (el) {
+            el.style.display = 'none';
+          });
+        }
+      });
+
+      // 生成文件名：电竞排行榜_当前日期.png
+      const d = new Date();
+      const today = d.getFullYear() + '-' +
+                    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+                    String(d.getDate()).padStart(2, '0');
+      const fileName = '电竞排行榜_' + today + '.png';
+
+      // 转成 Blob，用下载链接保存到本地
+      canvas.toBlob(function (blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        // 移动端/不支持 download 时退回新窗口预览
+        setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+      }, 'image/png');
+    } catch (err) {
+      alert('导出失败：' + err.message);
+    } finally {
+      exportBtn.disabled = false;
+      exportBtn.textContent = originalText;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
